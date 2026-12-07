@@ -50,7 +50,11 @@ La velocidad angular describe cuánto cambia el ángulo durante un intervalo de 
 ```text
 velocidad angular = cambio de ángulo / cambio de tiempo
 ```
-¡[Triangulo](../recursos/imgs/prac6.jpeg)
+
+![Diagrama del error angular y las velocidades del carrito](../recursos/imgs/prac6.jpeg)
+
+*Esquema del carrito con las componentes de velocidad, el ángulo hacia la meta y la corrección angular.*
+
 Se expresa normalmente en radianes por segundo. Estas cantidades permiten describir el error y el movimiento que el controlador debe corregir.
 
 ## Qué falló y cómo lo resolví
