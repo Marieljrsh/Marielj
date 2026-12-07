@@ -19,6 +19,13 @@ nav:
           - Control: "SEGUNDO PARCIAL/Proyecto 1/Control.md"
           - Electrónica: "SEGUNDO PARCIAL/Proyecto 1/Electrónica.md"
           - Programación: "SEGUNDO PARCIAL/Proyecto 1/Programación.md"
+  - TERCER PARCIAL:
+      - Práctica 6: "TERCER PARCIAL/Práctica6.md"
+      - Práctica 7: "TERCER PARCIAL/Práctica7.md"
+      - Proyecto Final:
+          - Chasis: "TERCER PARCIAL/Proyecto Final/Chasis.md"
+          - Programación: "TERCER PARCIAL/Proyecto Final/Programación.md"
+          - Código QR: "TERCER PARCIAL/Proyecto Final/Código QR.md"
 markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true

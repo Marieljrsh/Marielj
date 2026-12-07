@@ -1,3 +1,9 @@
+---
+fecha: 2026-10-23
+autor: "Mariel Jocelyn Rosas Herrera"
+---
+
+
 # Proyecto Parte 1 — Chasis del carrito
 
 ## Objetivos de la sesión

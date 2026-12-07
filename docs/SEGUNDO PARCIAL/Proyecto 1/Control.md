@@ -1,63 +1,191 @@
+---
+fecha: 2026-10-23
+autor: "Mariel Jocelyn Rosas Herrera"
+---
+
 # Proyecto Parte 1 — Control remoto del carrito
 
-## Qué debía lograr hoy
+## Objetivos de la sesión
 
-- [✅] Usar un control de Xbox como mando del carrito, conectado al ESP32 por Bluetooth
-- [✅] Definir qué movimiento hace el carrito con cada dirección del joystick
-- [✅] Tener tres velocidades seleccionables con botones
-- [✅] Asegurar que el carrito se frene solo si el control se desconecta
+- [✅] Enlazar un control de Xbox con el ESP32 mediante Bluetooth
+- [✅] Manejar el carrito con el stick izquierdo
+- [✅] Elegir la velocidad con los botones del control
+- [✅] Frenar el carrito si el control se desconecta
+- [✅] Extra · Analizar la prioridad de movimientos y las limitaciones del programa
 
-## Qué usé
+## Materiales
 
-- Control inalámbrico de Xbox (con Bluetooth)
-- ESP32 DevKit, que ya trae Bluetooth de baja energía (BLE)
-- Librería `BLEGamepadClient` para leer el control desde el ESP32
-- El mismo programa del carrito (ver la página de Programación)
+- ESP32 con Bluetooth integrado
+- Control de Xbox con Bluetooth
+- Librería `BLEGamepadClient`
+- Driver de motores TB6612 (puente H) con dos motorreductores TT
+- Portapilas 4AA con interruptor para los motores y power bank de 5 V para el ESP32
+- Programa del carrito (código más abajo)
 
-## Qué hice y qué pasó (evidencia)
+## Desarrollo y resultados
 
-La idea fue no usar celular ni app: el control de Xbox habla directamente con el ESP32. El proceso de conexión quedó así:
+### Cómo funciona la conexión
 
-1. Se enciende el carrito con el interruptor y el ESP32 ejecuta `controller.begin()`, que lo pone a buscar un control.
-2. En el control se mantiene presionado el botón de sincronización hasta que el logo de Xbox parpadea rápido.
-3. Cuando el logo se queda encendido fijo, ya están enlazados y el carrito responde.
+El ESP32 actúa como cliente BLE y el control de Xbox como dispositivo al que se conecta. Para emparejarlos, mantuve presionado el botón de sincronización del control y, desde el programa, `controller.begin()` se encarga de buscarlo y enlazarse solo. Luego, en cada ciclo del `loop`, el ESP32 lee la posición del stick y el estado de los botones. Como el stick casi nunca queda exactamente en cero, los ejes se comparan contra una zona muerta de 0.4: si no la superan, se considera que el stick está en reposo y el carrito se detiene.
 
-Una vez conectados, el ESP32 revisa el control unas 50 veces por segundo (cada 20 ms). El joystick manda un número entre -1 y 1 en cada eje, y el programa solo reacciona si el valor pasa de 0.4 hacia cualquier lado.
+### Controles
 
-**Movimiento (joystick izquierdo)**
+| Entrada del control | Acción del carrito |
+| ------------------- | ------------------ |
+| Stick izquierdo ⬆️ | Avanza |
+| Stick izquierdo ⬇️ | Retrocede |
+| Stick izquierdo ➡️ | Gira a la derecha sobre su eje |
+| Stick izquierdo ⬅️ | Gira a la izquierda sobre su eje |
+| Stick suelto | Se detiene |
+| Botón A | Velocidad lenta (170) |
+| Botón B | Velocidad media (210, valor inicial al encender) |
+| Botón X | Velocidad rápida (255) |
+| Control desconectado | Se detiene (failsafe) |
 
-| Dirección del stick | Motor izquierdo | Motor derecho | Resultado              |
-|---------------------|-----------------|---------------|------------------------|
-| Arriba ⬆️           | Adelante        | Adelante      | Avanza                 |
-| Abajo ⬇️            | Atrás           | Atrás         | Retrocede              |
-| Derecha ➡️          | Adelante        | Atrás         | Gira a la derecha en su lugar |
-| Izquierda ⬅️        | Atrás           | Adelante      | Gira a la izquierda en su lugar |
-| Centro (suelto)     | Detenido        | Detenido      | Se queda quieto        |
+### Orden de prioridad de los movimientos
 
-**Velocidad (botones)**
+El programa revisa las condiciones una por una y ejecuta solo la primera que se cumple:
 
-| Botón | Valor PWM | Velocidad aproximada |
-|-------|-----------|----------------------|
-| A     | 170       | Lenta (~67 %)        |
-| B     | 210       | Media (~82 %), la que trae al encender |
-| X     | 255       | Máxima (100 %)       |
+| Prioridad | Condición | Resultado |
+| --------- | --------- | --------- |
+| 1 | Stick hacia adelante | Avanza |
+| 2 | Stick hacia atrás | Retrocede |
+| 3 | Stick a la derecha | Gira a la derecha |
+| 4 | Stick a la izquierda | Gira a la izquierda |
+| 5 | Ninguna | Alto |
 
-**Seguridad:** si el control se apaga o se sale de rango, `controller.isConnected()` devuelve falso y el carrito apaga ambos motores de inmediato.
+Por eso, si el stick queda en diagonal, el carrito avanza o retrocede en línea recta y se ignora el giro. Si el stick responde al revés en el control, se cambia `ARRIBA_ES_POSITIVO` a `false`.
 
-## Qué falló y cómo lo resolví
+### Un ciclo del `loop`
 
-- **Síntoma:** El control nunca terminaba de enlazarse con el ESP32.
-- **Cómo lo encontré:** El logo de Xbox se quedaba parpadeando todo el tiempo sin quedarse fijo.
-- **Solución:** Descubrimos que el orden importa: primero hay que prender el carrito y luego activar el modo de emparejamiento del control. Así se conectó a la primera.
+1. Se declaran las banderas de movimiento en 0.
+2. Se pregunta si el control sigue conectado. Si no, se apagan los motores y se vuelve a empezar.
+3. Se leen el stick y los botones.
+4. Se convierten los ejes en banderas usando la zona muerta.
+5. Se actualiza la velocidad si se presionó A, B o X.
+6. Se ejecuta el movimiento según la prioridad.
+7. Se espera 20 ms antes del siguiente ciclo, es decir, unas 50 lecturas por segundo.
 
-- **Síntoma:** Existía el riesgo de que el carrito siguiera avanzando sin control.
-- **Cómo lo encontré:** Revisando el código nos preguntamos qué pasaba si se acababan las pilas del control; lo probamos apagándolo con el carrito en movimiento.
-- **Solución:** Se agregó la revisión de `controller.isConnected()` al inicio del `loop`, para frenar el carrito antes de leer cualquier otra cosa.
+### Código
 
-## Qué aprendí
+```cpp
+#include <Arduino.h>
+#include <BLEGamepadClient.h>
 
-Antes pensaba que para manejar un robot a distancia se necesitaba una app o un módulo extra, pero el ESP32 puede leer directamente un control comercial por BLE. También entendí que un joystick es una entrada analógica: no dice solo "adelante" o "no", sino qué tanto se mueve, y por eso hay que poner un umbral para filtrar el ruido. Lo más importante que me llevo es pensar en qué pasa cuando algo falla; un vehículo a control remoto siempre debe frenarse si pierde la señal.
+// Motor izquierdo (canal A del TB6612)
+#define nAlto 17   // AIN1
+#define nBajo 16   // AIN2
+#define pwma  23   // PWMA
+// Motor derecho (canal B del TB6612)
+#define rAlto 19   // BIN1
+#define rBajo 18   // BIN2
+#define pwmb  22   // PWMB
+// =====================================================
 
-## Siguiente paso
+const bool ARRIBA_ES_POSITIVO = true;
 
-Aprovechar que el joystick es analógico para que la velocidad dependa de qué tanto se empuja el stick, y usar el gatillo derecho como acelerador.
+// ----- Velocidades (botones A, B y X) -----
+const int velA = 170;   // botón A: lenta
+const int velB = 210;   // botón B: media
+const int velX = 255;   // botón X: rápida
+int vel = velB;
+
+const float ZONA = 0.4;
+
+XboxController controller;
+
+// dir: 1 = adelante, -1 = atrás, 0 = alto
+void motorIzq(int dir) {
+  digitalWrite(nAlto, dir == 1  ? HIGH : LOW);
+  digitalWrite(nBajo, dir == -1 ? HIGH : LOW);
+  ledcWrite(pwma, dir == 0 ? 0 : vel);
+}
+
+void motorDer(int dir) {
+  digitalWrite(rAlto, dir == 1  ? HIGH : LOW);
+  digitalWrite(rBajo, dir == -1 ? HIGH : LOW);
+  ledcWrite(pwmb, dir == 0 ? 0 : vel);
+}
+
+void alto() {
+  motorIzq(0);
+  motorDer(0);
+}
+
+void setup() {
+  pinMode(rAlto, OUTPUT);
+  pinMode(rBajo, OUTPUT);
+  pinMode(nAlto, OUTPUT);
+  pinMode(nBajo, OUTPUT);
+
+  // PWM a 1 kHz, 8 bits (core ESP32 3.x)
+  ledcAttachChannel(pwma, 1000, 8, 0);
+  ledcAttachChannel(pwmb, 1000, 8, 1);
+
+  alto();               // arranca detenido
+  controller.begin();
+}
+
+void loop() {
+  int adelante = 0, atras = 0, dere = 0, izq = 0;
+
+  // FAILSAFE: sin control conectado -> detener
+  if (!controller.isConnected()) {
+    alto();
+    delay(20);
+    return;
+  }
+
+  XboxControlsState s;
+  controller.read(&s);
+
+  float ejeY = s.leftStickY;
+  float ejeX = s.leftStickX;
+
+  // Stick arriba = adelante, stick abajo = atrás
+  if (ARRIBA_ES_POSITIVO) {
+    if (ejeY >  ZONA) adelante = 1;
+    if (ejeY < -ZONA) atras = 1;
+  } else {
+    if (ejeY < -ZONA) adelante = 1;
+    if (ejeY >  ZONA) atras = 1;
+  }
+
+  // Stick a la derecha / izquierda
+  if (ejeX >  ZONA) dere = 1;
+  if (ejeX < -ZONA) izq = 1;
+
+  // Botones A, B y X: velocidad
+  if (s.buttonA) vel = velA;
+  if (s.buttonB) vel = velB;
+  if (s.buttonX) vel = velX;
+
+  // Movimiento
+  if (adelante) {
+    motorIzq(1);  motorDer(1);
+  } else if (atras) {
+    motorIzq(-1); motorDer(-1);
+  } else if (dere) {          // izquierda avanza, derecha retrocede
+    motorIzq(1);  motorDer(-1);
+  } else if (izq) {           // derecha avanza, izquierda retrocede
+    motorIzq(-1); motorDer(1);
+  } else {
+    alto();
+  }
+
+  delay(20);
+}
+```
+
+### Limitaciones del programa
+
+- Los movimientos son de todo o nada: pasada la zona muerta de 0.4, el motor recibe la misma velocidad sin importar cuánto se incline el stick. El joystick entrega valores continuos, pero el código solo usa si pasaron o no el umbral.
+- No hay curvas: como el programa da prioridad a avanzar y retroceder, el carrito nunca avanza girando a la vez.
+- `vel` es una sola variable para los dos motores, así que no se puede dar más velocidad a un lado que al otro.
+- La velocidad no cambia mientras no se presione A, B o X; no hay un botón para frenar de golpe distinto al de soltar el stick.
+- El failsafe solo cubre la pérdida de conexión. Si el control sigue conectado pero se traba con el stick inclinado, el carrito sigue moviéndose.
+- La zona muerta de 0.4 es amplia: evita movimientos accidentales, pero también quita sensibilidad al empezar a mover el stick.
+
+## Problemas encontrados y cómo los resolví
+
+-

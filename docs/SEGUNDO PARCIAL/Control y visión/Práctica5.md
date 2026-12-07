@@ -1,9 +1,7 @@
 ---
 titulo: "Sesión N — Visión 101 con OpenCV"
 fecha: 2026-10-23
-autor: "Nombre"
-equipo: "Nombre del equipo (si aplica)"
-estado: borrador   # borrador | completa
+autor: "Mariel Jocelyn Rosas Herrera"
 ---
 
 # Sesión N — Visión 101 con OpenCV
